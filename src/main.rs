@@ -32,26 +32,34 @@ fn main() {
 
     let sys = System::new_all();
 
-    let process = sys.processes().values().find(|p| {
-        let name = p.name().to_string_lossy();
-        config.process_names.iter().any(|n| name == *n)
-    });
+    let processes: Vec<_> = sys
+        .processes()
+        .values()
+        .filter(|p| {
+            let name = p.name().to_string_lossy();
+            config.process_names.iter().any(|n| name == *n)
+        })
+        .collect();
 
-    if let Some(p) = process {
+    if processes.is_empty() {
+        println!("No process found matching: {:?}", config.process_names);
+        return;
+    }
+
+    println!("Found {} matching process(es):", processes.len());
+    for p in &processes {
         let pid = p.pid().as_u32();
         let name = p.name().to_string_lossy();
-        println!("Found WSL process '{}' with PID: {}", name, pid);
+        println!("  - '{}' (PID: {})", name, pid);
 
         #[cfg(windows)]
         set_affinity(pid, config.affinity_mask);
 
         #[cfg(not(windows))]
         {
-            eprintln!("Setting CPU affinity is only supported on Windows.");
-            eprintln!("Would set PID {} to affinity mask: {}", pid, config.affinity_mask);
+            eprintln!("    Setting CPU affinity is only supported on Windows.");
+            eprintln!("    Would set PID {} to affinity mask: {}", pid, config.affinity_mask);
         }
-    } else {
-        println!("No process found matching: {:?}", config.process_names);
     }
 }
 
