@@ -3,6 +3,7 @@ mod cpu_spec;
 
 use clap::Parser;
 use config::Config;
+use std::path::PathBuf;
 use sysinfo::System;
 
 #[cfg(windows)]
@@ -10,19 +11,68 @@ use windows::Win32::System::Threading::{
     OpenProcess, SetProcessAffinityMask, PROCESS_QUERY_INFORMATION, PROCESS_SET_INFORMATION,
 };
 
+const DEFAULT_CONFIG: &str = r#"# WSL CPU Affinity Configuration
+# Pin WSL processes to specific CPU cores
+
+# CPU specification (taskset-like syntax)
+# Examples: "0-3", "0,2,4", "0-3,8,10-12"
+cpus: "0-3"
+
+# Process names to pin
+process_names:
+  - vmmemWSL.exe
+  - vmmem
+"#;
+
+const CONFIG_FILENAME: &str = "config.yaml";
+
 #[derive(Parser)]
 #[command(name = "wsl-cpu-affinity")]
 #[command(about = "Pin WSL process to specific CPU cores")]
 struct Args {
-    /// Path to the YAML config file
+    /// Path to the YAML config file (default: config.yaml beside the exe)
     #[arg(short, long)]
-    config: String,
+    config: Option<String>,
+}
+
+fn get_default_config_path() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(CONFIG_FILENAME)
+}
+
+fn ensure_config_exists(path: &PathBuf) -> std::io::Result<bool> {
+    if path.exists() {
+        return Ok(false);
+    }
+    std::fs::write(path, DEFAULT_CONFIG)?;
+    Ok(true)
 }
 
 fn main() {
     let args = Args::parse();
 
-    let config = match Config::load(&args.config) {
+    let config_path = args
+        .config
+        .map(PathBuf::from)
+        .unwrap_or_else(get_default_config_path);
+
+    match ensure_config_exists(&config_path) {
+        Ok(true) => {
+            println!("Created default config at: {}", config_path.display());
+            println!("Please edit the config file and run again.");
+            return;
+        }
+        Ok(false) => {}
+        Err(e) => {
+            eprintln!("Error creating config file: {}", e);
+            std::process::exit(1);
+        }
+    }
+
+    let config = match Config::load(&config_path) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("Error: {}", e);
