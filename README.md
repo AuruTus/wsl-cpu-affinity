@@ -123,11 +123,16 @@ process_names:
 
 Requirements:
 - Rust 1.70+
-- Windows target (cross-compilation from Linux works but the binary only runs on Windows)
+- Windows with MSVC toolchain (due to `windows` crate dependency)
 
 ```bash
+# On Windows
 cargo build --release
+
+# Output: target/release/wsl-cpu-affinity.exe
 ```
+
+For cross-compilation from Linux, consider using a Windows VM or GitHub Actions with `windows-latest`.
 
 ## License
 
