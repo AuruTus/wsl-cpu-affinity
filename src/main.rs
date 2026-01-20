@@ -9,8 +9,16 @@ use sysinfo::System;
 use utils::ExitGuard;
 
 #[cfg(windows)]
-use windows::Win32::System::Threading::{
-    OpenProcess, SetProcessAffinityMask, PROCESS_QUERY_INFORMATION, PROCESS_SET_INFORMATION,
+use windows::Win32::{
+    Foundation::CloseHandle,
+    Security::{
+        AdjustTokenPrivileges, LookupPrivilegeValueW, SE_DEBUG_NAME, SE_PRIVILEGE_ENABLED,
+        TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
+    },
+    System::Threading::{
+        GetCurrentProcess, OpenProcess, OpenProcessToken, SetProcessAffinityMask,
+        PROCESS_QUERY_INFORMATION, PROCESS_SET_INFORMATION,
+    },
 };
 
 #[derive(Parser)]
@@ -69,6 +77,13 @@ fn main() {
         return;
     }
 
+    #[cfg(windows)]
+    if !enable_debug_privilege() {
+        eprintln!("Warning: Could not enable SeDebugPrivilege. Access to system processes may fail.");
+        eprintln!("         Make sure to run as Administrator.");
+        println!();
+    }
+
     println!("Found {} matching process(es):", processes.len());
     for p in &processes {
         let pid = p.pid().as_u32();
@@ -86,6 +101,41 @@ fn main() {
     }
 }
 
+/// Enable SeDebugPrivilege to allow access to system processes.
+#[cfg(windows)]
+fn enable_debug_privilege() -> bool {
+    unsafe {
+        let mut token = windows::Win32::Foundation::HANDLE::default();
+        if OpenProcessToken(
+            GetCurrentProcess(),
+            TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY,
+            &mut token,
+        )
+        .is_err()
+        {
+            return false;
+        }
+
+        let mut luid = windows::Win32::Foundation::LUID::default();
+        if LookupPrivilegeValueW(None, SE_DEBUG_NAME, &mut luid).is_err() {
+            let _ = CloseHandle(token);
+            return false;
+        }
+
+        let mut tp = TOKEN_PRIVILEGES {
+            PrivilegeCount: 1,
+            Privileges: [windows::Win32::Security::LUID_AND_ATTRIBUTES {
+                Luid: luid,
+                Attributes: SE_PRIVILEGE_ENABLED,
+            }],
+        };
+
+        let result = AdjustTokenPrivileges(token, false, Some(&mut tp), 0, None, None).is_ok();
+        let _ = CloseHandle(token);
+        result
+    }
+}
+
 #[cfg(windows)]
 fn set_affinity(pid: u32, mask: usize) {
     unsafe {
@@ -97,16 +147,18 @@ fn set_affinity(pid: u32, mask: usize) {
 
         match handle_res {
             Ok(handle) => {
-                if SetProcessAffinityMask(handle, mask).is_ok() {
+                let result = SetProcessAffinityMask(handle, mask);
+                let _ = CloseHandle(handle);
+                if result.is_ok() {
                     println!(
-                        "Successfully pinned to CPU mask: {} (binary: {:b})",
+                        "    Successfully pinned to CPU mask: {} (binary: {:b})",
                         mask, mask
                     );
                 } else {
-                    eprintln!("Failed to set affinity mask.");
+                    eprintln!("    Failed to set affinity mask.");
                 }
             }
-            Err(e) => eprintln!("Could not open process: {:?}", e),
+            Err(e) => eprintln!("    Could not open process: {:?}", e),
         }
     }
 }
