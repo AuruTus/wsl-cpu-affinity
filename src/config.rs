@@ -26,18 +26,14 @@ pub enum ConfigError {
     #[error("At least one process name is required")]
     NoProcessNames,
 
-    #[error("Config has both 'cpus' and 'affinity_mask'. Use only one")]
-    ConflictingAffinitySpec,
-
-    #[error("Config must specify either 'cpus' (e.g., '0-3,8') or 'affinity_mask' (e.g., 15)")]
-    MissingAffinitySpec,
+    #[error("Missing 'cpus' field. Expected format like '0-3,8,10-12'")]
+    MissingCpus,
 }
 
 /// Raw deserialization struct (intermediate).
 #[derive(Debug, Deserialize)]
 struct RawConfig {
     cpus: Option<String>,
-    affinity_mask: Option<usize>,
     process_names: Vec<String>,
 }
 
@@ -72,11 +68,9 @@ impl Config {
     }
 
     fn resolve_affinity(raw: &RawConfig) -> Result<usize, ConfigError> {
-        match (&raw.cpus, raw.affinity_mask) {
-            (Some(_), Some(_)) => Err(ConfigError::ConflictingAffinitySpec),
-            (Some(spec), None) => cpu_spec::parse_cpu_spec(spec),
-            (None, Some(mask)) => Ok(mask),
-            (None, None) => Err(ConfigError::MissingAffinitySpec),
+        match &raw.cpus {
+            Some(spec) => cpu_spec::parse_cpu_spec(spec),
+            None => Err(ConfigError::MissingCpus),
         }
     }
 
