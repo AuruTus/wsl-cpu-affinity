@@ -1,9 +1,43 @@
 use serde::Deserialize;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 use crate::cpu_spec;
+
+pub const CONFIG_FILENAME: &str = "config.yaml";
+
+pub const DEFAULT_CONFIG: &str = r#"# WSL CPU Affinity Configuration
+# Pin WSL processes to specific CPU cores
+
+# CPU specification (taskset-like syntax)
+# Examples: "0-3", "0,2,4", "0-3,8,10-12"
+cpus: "0-3"
+
+# Process names to pin
+process_names:
+  - vmmemWSL.exe
+  - vmmem
+"#;
+
+/// Get the default config path (beside the executable).
+pub fn default_config_path() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(CONFIG_FILENAME)
+}
+
+/// Create default config file if it doesn't exist.
+/// Returns Ok(true) if created, Ok(false) if already exists.
+pub fn ensure_config_exists(path: &Path) -> std::io::Result<bool> {
+    if path.exists() {
+        return Ok(false);
+    }
+    fs::write(path, DEFAULT_CONFIG)?;
+    Ok(true)
+}
 
 /// Error types for config parsing and validation.
 #[derive(Debug, Error)]
