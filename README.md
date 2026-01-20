@@ -54,6 +54,8 @@ wsl-cpu-affinity --config /path/to/config.yaml
 
 **Note:** Must be run on Windows (not inside WSL) with administrator privileges.
 
+> **Why Administrator?** The `vmmem` processes run as SYSTEM with high integrity level. The tool automatically enables `SeDebugPrivilege` to access these protected processes, which requires admin rights. Right-click the exe → "Run as administrator".
+
 ## Configuration
 
 The config file uses YAML format:
