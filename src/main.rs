@@ -1,4 +1,5 @@
 mod config;
+mod cpu_spec;
 
 use clap::Parser;
 use config::Config;
@@ -24,7 +25,7 @@ fn main() {
     let config = match Config::load(&args.config) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("Failed to load config '{}': {}", args.config, e);
+            eprintln!("Error: {}", e);
             std::process::exit(1);
         }
     };
