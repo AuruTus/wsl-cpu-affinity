@@ -34,13 +34,14 @@ fn main() {
     match ensure_config_exists(&config_path) {
         Ok(true) => {
             println!("Created default config at: {}", config_path.display());
-            println!("Please edit the config file and run again.");
-            return;
+            println!("Using default settings (cpus: 0-3)...");
+            println!();
         }
         Ok(false) => {}
         Err(e) => {
-            eprintln!("Error creating config file: {}", e);
-            std::process::exit(1);
+            eprintln!("Warning: Could not create config file: {}", e);
+            println!("Using default settings (cpus: 0-3)...");
+            println!();
         }
     }
 
