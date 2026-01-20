@@ -20,6 +20,15 @@ process_names:
   - vmmem
 "#;
 
+/// Result of ensuring config exists.
+#[derive(Debug, PartialEq)]
+pub enum ConfigFileStatus {
+    /// Config file already existed.
+    Existed,
+    /// Config file was created with defaults.
+    Created,
+}
+
 /// Get the default config path (beside the executable).
 pub fn default_config_path() -> PathBuf {
     std::env::current_exe()
@@ -30,13 +39,12 @@ pub fn default_config_path() -> PathBuf {
 }
 
 /// Create default config file if it doesn't exist.
-/// Returns Ok(true) if created, Ok(false) if already exists.
-pub fn ensure_config_exists(path: &Path) -> std::io::Result<bool> {
+pub fn ensure_config_exists(path: &Path) -> std::io::Result<ConfigFileStatus> {
     if path.exists() {
-        return Ok(false);
+        return Ok(ConfigFileStatus::Existed);
     }
     fs::write(path, DEFAULT_CONFIG)?;
-    Ok(true)
+    Ok(ConfigFileStatus::Created)
 }
 
 /// Error types for config parsing and validation.

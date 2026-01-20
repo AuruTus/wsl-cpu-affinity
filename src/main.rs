@@ -3,7 +3,7 @@ mod cpu_spec;
 mod utils;
 
 use clap::Parser;
-use config::{default_config_path, ensure_config_exists, Config};
+use config::{default_config_path, ensure_config_exists, Config, ConfigFileStatus};
 use std::path::PathBuf;
 use sysinfo::System;
 use utils::ExitGuard;
@@ -32,12 +32,12 @@ fn main() {
         .unwrap_or_else(default_config_path);
 
     match ensure_config_exists(&config_path) {
-        Ok(true) => {
+        Ok(ConfigFileStatus::Created) => {
             println!("Created default config at: {}", config_path.display());
             println!("Using default settings (cpus: 0-3)...");
             println!();
         }
-        Ok(false) => {}
+        Ok(ConfigFileStatus::Existed) => {}
         Err(e) => {
             eprintln!("Warning: Could not create config file: {}", e);
             println!("Using default settings (cpus: 0-3)...");
