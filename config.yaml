@@ -1,0 +1,4 @@
+affinity_mask: 15
+process_names:
+  - vmmemWSL.exe
+  - vmmem
