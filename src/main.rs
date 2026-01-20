@@ -3,6 +3,7 @@ mod cpu_spec;
 
 use clap::Parser;
 use config::Config;
+use std::io::{self, Write};
 use std::path::PathBuf;
 use sysinfo::System;
 
@@ -51,6 +52,13 @@ fn ensure_config_exists(path: &PathBuf) -> std::io::Result<bool> {
     Ok(true)
 }
 
+fn wait_for_enter() {
+    println!();
+    print!("Press Enter to exit...");
+    io::stdout().flush().unwrap();
+    let _ = io::stdin().read_line(&mut String::new());
+}
+
 fn main() {
     let args = Args::parse();
 
@@ -63,11 +71,13 @@ fn main() {
         Ok(true) => {
             println!("Created default config at: {}", config_path.display());
             println!("Please edit the config file and run again.");
+            wait_for_enter();
             return;
         }
         Ok(false) => {}
         Err(e) => {
             eprintln!("Error creating config file: {}", e);
+            wait_for_enter();
             std::process::exit(1);
         }
     }
@@ -76,6 +86,7 @@ fn main() {
         Ok(c) => c,
         Err(e) => {
             eprintln!("Error: {}", e);
+            wait_for_enter();
             std::process::exit(1);
         }
     };
@@ -93,6 +104,7 @@ fn main() {
 
     if processes.is_empty() {
         println!("No process found matching: {:?}", config.process_names);
+        wait_for_enter();
         return;
     }
 
@@ -111,6 +123,8 @@ fn main() {
             eprintln!("    Would set PID {} to affinity mask: {}", pid, config.affinity_mask);
         }
     }
+
+    wait_for_enter();
 }
 
 #[cfg(windows)]
